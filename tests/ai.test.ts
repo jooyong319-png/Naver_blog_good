@@ -19,6 +19,8 @@ test("AI payload stays server-side; source instructions are quoted; provider fai
       assert.equal(url, "https://ai-gateway.vercel.sh/v1/chat/completions");
       const payload = JSON.parse(String(init?.body));
       assert.equal(payload.max_tokens, 250);
+      assert.ok(payload.messages[0].content.includes("담백하게"));
+      assert.ok(!JSON.stringify(payload.messages).includes("friend"));
       assert.equal(payload.messages.length, 2);
       assert.ok(payload.messages[0].content.includes("신뢰할 수 없는"));
       assert.equal(
@@ -37,7 +39,7 @@ test("AI payload stays server-side; source instructions are quoted; provider fai
         ],
       });
     };
-    assert.ok((await recommend(post, [])).includes("양파 수프"));
+    assert.ok((await recommend(post, ["friend 님의 수프"], "friend 아이디 없이 담백하게")).includes("양파 수프"));
     globalThis.fetch = async () => new Response("", { status: 402 });
     await assert.rejects(() => recommend(post, []), /크레딧/);
     globalThis.fetch = async () =>

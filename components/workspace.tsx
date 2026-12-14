@@ -16,19 +16,17 @@ import {
   LoaderCircle,
   LockKeyhole,
   LogOut,
-  Plus,
   RefreshCw,
   Settings2,
   Sparkles,
-  Sprout,
   X,
 } from "lucide-react";
 import {
   extractBlogIds,
   postKey,
-  validBlogId,
   blogIdFromUrl,
 } from "@/lib/blog-ids";
+import { DEFAULT_COMMENT_PROMPT, MAX_COMMENT_PROMPT } from "@/lib/comment-prompt";
 import { demoVisits } from "@/lib/demo";
 import type { Failure, Settings, Visit } from "@/lib/types";
 
@@ -72,10 +70,12 @@ function Berry({ small = false }: { small?: boolean }) {
 export default function Workspace() {
   const [settings, setSettings] = useState<Settings | null>(null);
   const [tab, setTab] = useState<"work" | "history" | "settings">("work");
+  const [commentPrompt, setCommentPrompt] = useState(DEFAULT_COMMENT_PROMPT);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const menuTrigger = useRef<HTMLButtonElement>(null);
   const [input, setInput] = useState("");
   const [ids, setIds] = useState<string[]>([]);
   const [selected, setSelected] = useState<string[]>([]);
-  const [manual, setManual] = useState("");
   const [visits, setVisits] = useState<Visit[]>([]);
   const [demo, setDemo] = useState(false);
   const [filter, setFilter] = useState("pending");
@@ -115,23 +115,8 @@ export default function Workspace() {
     setNotice(
       found.length
         ? `${found.length}명의 이웃을 찾았어요. 본인과 중복은 제외했어요.`
-        : "블로그 주소가 없어요. 아래에서 주소나 아이디를 직접 추가해 주세요.",
+        : "블로그 주소가 없어요. 위 입력란에 네이버 블로그 주소를 붙여넣어 주세요.",
     );
-  }
-  function add() {
-    const value = manual.trim().toLowerCase();
-    const id = blogIdFromUrl(value) || (validBlogId(value) ? value : null);
-    if (!id) {
-      setNotice("네이버 블로그 주소나 영문 아이디를 입력해 주세요.");
-      return;
-    }
-    if (id === (settings?.owner || "ddal_ki-").toLowerCase()) {
-      setNotice("내 블로그는 제외해요.");
-      return;
-    }
-    setIds((old) => [...new Set([...old, id])]);
-    setSelected((old) => [...new Set([...old, id])]);
-    setManual("");
   }
   async function generate(targets = selected) {
     if (busy || !targets.length) return;
@@ -156,6 +141,7 @@ export default function Workspace() {
       try {
         const result = await api<Visit>("/api/recommend", "POST", {
           blogId: id,
+          prompt: commentPrompt,
         });
         setVisits((old) => [
           result,
@@ -235,95 +221,81 @@ export default function Workspace() {
 
   return (
     <div className="app-shell">
-      <aside className="sidebar">
-        <a className="brand" href="/" aria-label="딸기씨의 답방 노트 홈">
-          <Berry />
-          <span>
-            딸기씨의
-            <span className="brand-second">
-              답방 노트<span className="brand-dot">.</span>
-            </span>
-          </span>
-        </a>
-        <div className="workspace-label">MY LITTLE WORKSPACE</div>
-        <nav aria-label="주 메뉴">
-          <button
-            className={tab === "work" ? "nav-item active" : "nav-item"}
-            onClick={() => setTab("work")}
-          >
-            <BookOpen size={19} />
-            오늘의 답방
-            <ChevronRight size={15} />
-          </button>
-          <button
-            className={tab === "history" ? "nav-item active" : "nav-item"}
-            onClick={() => {
-              setTab("history");
-              setFilter("all");
-            }}
-          >
-            <History size={19} />
-            답방 기록<span className="nav-count">{visits.length}</span>
-          </button>
-          <button
-            className={tab === "settings" ? "nav-item active" : "nav-item"}
-            onClick={() => setTab("settings")}
-          >
-            <Settings2 size={19} />
-            연결 설정
-          </button>
-        </nav>
-        <div className="sidebar-note">
-          <Sprout size={28} />
-          <p>
-            작은 한마디가
-            <br />
-            다정한 이웃을 만들어요.
-          </p>
-          <span>오늘도 나다운 마음으로.</span>
-        </div>
-        <div className="profile">
-          <div className="avatar">
-            <Berry small />
-          </div>
-          <div>
-            <strong>딸기씨</strong>
-            <span>나만의 답방 공간</span>
-          </div>
-          <span className="online-dot" />
-        </div>
-      </aside>
+      <div
+        className="floating-menu"
+        onBlur={(event) => {
+          if (!event.currentTarget.contains(event.relatedTarget)) setMenuOpen(false);
+        }}
+        onKeyDown={(event) => {
+          if (event.key === "Escape") {
+            setMenuOpen(false);
+            menuTrigger.current?.focus();
+          }
+        }}
+      >
+        {menuOpen && (
+          <nav id="floating-navigation" className="floating-menu-panel" aria-label="주 메뉴">
+            <div className="floating-menu-title">
+              <LockKeyhole size={14} aria-hidden="true" />
+              네이버 댓글 자동 써주기
+            </div>
+            {([
+              { id: "work", label: "오늘의 답방", Icon: BookOpen },
+              { id: "history", label: "답방 기록", Icon: History },
+              { id: "settings", label: "연결 설정", Icon: Settings2 },
+            ] as const).map(({ id, label, Icon }) => (
+              <button
+                key={id}
+                className={tab === id ? "floating-menu-item active" : "floating-menu-item"}
+                aria-current={tab === id ? "page" : undefined}
+                onClick={() => {
+                  setTab(id);
+                  if (id === "history") setFilter("all");
+                  setMenuOpen(false);
+                  menuTrigger.current?.focus();
+                }}
+              >
+                <Icon size={20} aria-hidden="true" />
+                {label}
+              </button>
+            ))}
+          </nav>
+        )}
+        <button
+          ref={menuTrigger}
+          className="floating-menu-trigger"
+          aria-label={menuOpen ? "메뉴 닫기" : "메뉴 열기"}
+          aria-expanded={menuOpen}
+          aria-controls="floating-navigation"
+          onClick={() => setMenuOpen((open) => !open)}
+        >
+          {menuOpen ? <X size={26} aria-hidden="true" /> : <Berry />}
+        </button>
+      </div>
       <div className="main-wrap">
         <header className="topbar">
           <div>
             <span className="topbar-flower">
               <Flower2 size={17} />
             </span>
-            조금 더 가벼운 블로그 일상
+            네이버 댓글 자동 써주기
           </div>
-          <span className="private-badge">
-            <LockKeyhole size={13} />
-            나만의 공간
-          </span>
         </header>
         <main id="main">
-          <div className="page-heading">
-            <div className="eyebrow">A LITTLE HELLO, A WARM CONNECTION</div>
-            <h1>
-              {tab === "history"
-                ? "차곡차곡, 답방 기록"
-                : tab === "settings"
-                  ? "내 공간을 준비해요"
-                  : "이웃의 이야기에, 나다운 한마디."}
-            </h1>
-            <p>
-              {tab === "history"
-                ? "수정한 댓글과 완료한 답방을 여기에서 다시 찾아보세요."
-                : tab === "settings"
-                  ? "한 번 연결해 두면, 다음부터는 가볍게 시작할 수 있어요."
-                  : "읽고, 고민하는 시간은 줄이고. 다정한 마음은 그대로 전해 보세요."}
-            </p>
-          </div>
+          {tab !== "work" && (
+            <div className="page-heading">
+              <h1>
+                {tab === "history"
+                  ? "차곡차곡, 답방 기록"
+                  : "내 공간을 준비해요"}
+              </h1>
+              <p>
+                {tab === "history"
+                  ? "수정한 댓글과 완료한 답방을 여기에서 다시 찾아보세요."
+                  : "한 번 연결해 두면, 다음부터는 가볍게 시작할 수 있어요."}
+              </p>
+            </div>
+          )}
           {connectionError && (
             <div className="alert" role="alert">
               {connectionError}
@@ -435,84 +407,21 @@ export default function Workspace() {
                 <div className="soft-note">
                   <Leaf size={18} />
                   <p>
-                    생성 한도에 도달하면 멈추고, 이미 만든 댓글은 다시 사용해요.
+                    같은 글도 요청할 때마다 새 댓글을 만들고, 생성 한도에 도달하면 멈춰요.
                   </p>
                 </div>
               </div>
             </section>
           ) : (
-            <>
+            <div className={tab === "work" ? "workspace-columns" : "history-content"}>
               {tab === "work" && (
                 <>
-                  <section className="hero-note">
-                    <div>
-                      <span className="pill">
-                        <span />
-                        오늘의 작은 루틴
-                      </span>
-                      <h2>
-                        답방은 가볍게,
-                        <br />
-                        마음은 <em>다정하게.</em>
-                      </h2>
-                      <p>
-                        이웃 목록만 붙여넣어 주세요.
-                        <br />
-                        최신 글에 어울리는 댓글을 함께 준비할게요.
-                      </p>
-                      <div className="hero-tags">
-                        <span>
-                          <Check size={14} />내 말투로 수정
-                        </span>
-                        <span>
-                          <Check size={14} />
-                          직접 확인하고 등록
-                        </span>
-                      </div>
-                    </div>
-                    <div className="hero-art" aria-hidden="true">
-                      <div className="art-spark spark-one">✦</div>
-                      <div className="art-spark spark-two">✧</div>
-                      <div className="paper paper-back" />
-                      <div className="paper paper-front">
-                        <div className="paper-heart">
-                          <Heart size={21} fill="currentColor" />
-                        </div>
-                        <i />
-                        <i />
-                        <i />
-                        <div className="paper-sticker">
-                          <Berry />
-                        </div>
-                      </div>
-                      <span className="art-label">a note for you</span>
-                      <div className="art-leaf">
-                        <Sprout size={66} strokeWidth={1.4} />
-                      </div>
-                    </div>
-                  </section>
-                  <div className="steps">
-                    <span className="current">
-                      <b>1</b>이웃 목록 넣기
-                    </span>
-                    <ChevronRight size={16} />
-                    <span>
-                      <b>2</b>추천 댓글 확인
-                    </span>
-                    <ChevronRight size={16} />
-                    <span>
-                      <b>3</b>마음 전하러 가기
-                    </span>
-                  </div>
                   <section className="panel input-panel">
                     <div className="section-heading">
                       <div>
                         <span className="step-label">STEP 01</span>
-                        <h2>어떤 이웃에게 답방할까요?</h2>
+                        <h2>이웃 목록 붙여넣기</h2>
                       </div>
-                      <span className="small-label">
-                        본인 · 중복 이웃은 알아서 제외해요
-                      </span>
                     </div>
                     <label className="input-caption" htmlFor="neighbors">
                       내 블로그의 댓글 목록을 복사해서 붙여넣어 주세요.
@@ -574,30 +483,6 @@ export default function Workspace() {
                           <ArrowRight size={15} />
                         </button>
                       </div>
-                    </div>
-                    <div className="manual-row">
-                      <span>주소가 함께 복사되지 않았나요?</span>
-                      <form
-                        onSubmit={(e) => {
-                          e.preventDefault();
-                          add();
-                        }}
-                      >
-                        <input
-                          aria-label="블로그 주소 또는 아이디"
-                          placeholder="블로그 주소 또는 아이디"
-                          value={manual}
-                          onChange={(e) => setManual(e.target.value)}
-                          disabled={busy}
-                        />
-                        <button
-                          className="text-button"
-                          disabled={!manual.trim() || busy}
-                        >
-                          <Plus size={15} />
-                          직접 추가
-                        </button>
-                      </form>
                     </div>
                     {ids.length > 0 && (
                       <div className="neighbors">
@@ -675,6 +560,23 @@ export default function Workspace() {
                             : "댓글 추천받기"}
                       </button>
                     </div>
+                    <details className="prompt-editor">
+                      <summary>댓글 프롬프트 수정</summary>
+                      <label htmlFor="comment-prompt">원하는 말투와 작성 방식</label>
+                      <textarea
+                        id="comment-prompt"
+                        value={commentPrompt}
+                        onChange={(event) => setCommentPrompt(event.target.value)}
+                        maxLength={MAX_COMMENT_PROMPT}
+                        disabled={busy}
+                        rows={6}
+                      />
+                      <div className="prompt-editor-actions">
+                        <span>{commentPrompt.length} / {MAX_COMMENT_PROMPT}</span>
+                        <button className="text-button" disabled={busy} onClick={() => setCommentPrompt(DEFAULT_COMMENT_PROMPT)}>기본값으로</button>
+                      </div>
+                      <p>블로그 아이디 없이 작성해 주세요. 변경 내용은 다음 생성부터 적용돼요.</p>
+                    </details>
                     {busy && (
                       <div className="progress-block" role="status">
                         <div>
@@ -710,7 +612,7 @@ export default function Workspace() {
                     <h2>
                       {tab === "history"
                         ? "보관한 답방 노트"
-                        : "마음을 담을 댓글"}
+                        : "추천 댓글"}
                       <span className="count-badge">{visits.length}</span>
                     </h2>
                   </div>
@@ -754,12 +656,12 @@ export default function Workspace() {
                     <h3>
                       {visits.length
                         ? "이 목록은 모두 정리됐어요"
-                        : "아직 펼치지 않은 답방 노트"}
+                        : "추천 댓글이 여기에 표시돼요"}
                     </h3>
                     <p>
                       {visits.length
                         ? "다른 필터에서 저장한 댓글을 볼 수 있어요."
-                        : "이웃을 추가하면, 여기에 추천 댓글이 하나씩 채워져요."}
+                        : "왼쪽에서 이웃을 추가하고 추천받기를 눌러 주세요."}
                     </p>
                     {!visits.length && (
                       <button className="text-button" onClick={startDemo}>
@@ -815,14 +717,7 @@ export default function Workspace() {
                   </div>
                 )}
               </section>
-              <div className="bottom-note">
-                <Heart size={17} />
-                <p>
-                  댓글은 자동으로 등록되지 않아요.
-                  <br />
-                  <span>마지막 한마디는 언제나, 딸기씨의 마음으로.</span>
-                </p>
-              </div>
+              <p className="workspace-hint">추천 댓글은 수정·복사한 뒤 블로그에서 직접 등록해 주세요.</p>
               {!settings?.authenticated && !demo && (
                 <div className="connect-banner">
                   <div>
@@ -842,7 +737,7 @@ export default function Workspace() {
                   </button>
                 </div>
               )}
-            </>
+            </div>
           )}
           <footer>
             <span>
@@ -911,9 +806,7 @@ function VisitCard({
           <span>
             {demo
               ? "가상 이웃 · 화면 예시"
-              : visit.cached
-                ? "저장된 댓글을 불러왔어요"
-                : "최신 공개 글 · 텍스트 분석"}
+              : "최신 공개 글 · 텍스트 분석"}
           </span>
         </div>
         <span className={visit.done ? "status" : "status waiting"}>

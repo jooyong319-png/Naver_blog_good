@@ -1833,3 +1833,130 @@ footer > span:first-child,
     scroll-behavior: auto !important;
   }
 }
+
+/* Compact floating navigation, shared by desktop and mobile. */
+.app-shell > .main-wrap {
+  margin-left: 0;
+  width: 100%;
+  padding-bottom: 100px;
+}
+.floating-menu {
+  position: fixed;
+  left: max(24px, env(safe-area-inset-left));
+  bottom: calc(24px + env(safe-area-inset-bottom));
+  z-index: 50;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+}
+.floating-menu-trigger {
+  display: grid;
+  place-items: center;
+  width: 60px;
+  height: 60px;
+  border: 1px solid #e8d6d4;
+  border-radius: 50%;
+  background: #fffefa;
+  color: #a94454;
+  box-shadow: 0 6px 24px #50352b24;
+}
+.floating-menu-trigger .berry {
+  width: 32px;
+  height: 38px;
+}
+.floating-menu-panel {
+  width: 200px;
+  padding: 8px;
+  border: 1px solid #e8d6d4;
+  border-radius: 18px;
+  background: #fffefa;
+  box-shadow: 0 8px 32px #50352b1f;
+}
+.floating-menu-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 48px;
+  padding: 12px;
+  border-radius: 12px;
+  text-align: left;
+  color: #555d51;
+  font-size: 14px;
+}
+.floating-menu-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  margin-bottom: 4px;
+  border-bottom: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 12px;
+}
+.floating-menu-item.active,
+.floating-menu-item:hover {
+  background: #faeceb;
+  color: #a13e4d;
+}
+.floating-menu-trigger:hover {
+  background: #faeceb;
+}
+
+/* Two-column working area with compact controls. */
+.app-shell main { max-width: 1440px; padding: 24px 32px 0; }
+.app-shell .topbar { height: 52px; padding: 0 32px; }
+.workspace-columns {
+  display: grid;
+  grid-template-columns: minmax(320px, 0.85fr) minmax(0, 1.15fr);
+  gap: 16px 22px;
+  align-items: start;
+}
+.workspace-columns > .input-panel,
+.workspace-columns > .results-section {
+  min-width: 0;
+  margin: 0;
+  padding: 20px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--paper);
+}
+.workspace-columns .section-heading { flex-wrap: wrap; gap: 6px 12px; }
+.workspace-columns .step-label { display: none; }
+.workspace-columns .section-heading h2 { font-size: 18px; }
+.workspace-columns .input-caption { margin: 14px 0 8px; }
+.workspace-columns .paste-area textarea { min-height: 180px; height: 24vh; max-height: 320px; font-size: 14px; }
+.workspace-columns .paste-bottom { flex-wrap: wrap; padding: 8px 12px; }
+.workspace-columns .manual-row { flex-direction: column; align-items: stretch; gap: 8px; margin-top: 14px; }
+.workspace-columns .manual-row form { display: flex; min-width: 0; }
+.workspace-columns .manual-row input { flex: 1; min-width: 0; width: 100%; }
+.workspace-columns .generate-row { flex-wrap: wrap; gap: 10px; margin-top: 16px; }
+.workspace-columns .generate-row .primary { width: 100%; }
+.workspace-columns .neighbor-chips { max-height: none; overflow: visible; }
+.workspace-columns .result-toolbar { margin-top: 14px; flex-wrap: wrap; gap: 6px; }
+.workspace-columns .result-toolbar > span { display: none; }
+.workspace-columns .empty-state { min-height: 240px; margin-top: 14px; padding: 20px; }
+.workspace-columns .visit-list { max-height: none; overflow: visible; padding-right: 0; }
+.workspace-columns .visit-card { padding: 16px; }
+.workspace-columns .visit-card textarea { min-height: 92px; }
+.workspace-hint { margin: 0; color: var(--muted); font-size: 12px; }
+.workspace-columns > .workspace-hint,
+.workspace-columns > .connect-banner { grid-column: 1 / -1; }
+.workspace-columns > .connect-banner { margin-top: 0; padding: 12px 16px; }
+.app-shell footer { margin-top: 20px; padding-top: 14px; padding-bottom: 14px; }
+@media (max-width: 800px) {
+  .app-shell main { padding: 16px 16px 0; }
+  .workspace-columns { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+  .workspace-columns > .input-panel, .workspace-columns > .results-section { padding: 16px; }
+  .workspace-columns .paste-area textarea { min-height: 130px; height: 160px; }
+  .workspace-columns .visit-list { max-height: none; overflow: visible; padding-right: 0; }
+  .workspace-columns .empty-state { min-height: 170px; }
+}
+
+.prompt-editor { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--line); }
+.prompt-editor summary { cursor: pointer; font-size: 14px; font-weight: 600; }
+.prompt-editor label { display: block; margin: 14px 0 8px; font-size: 12px; }
+.prompt-editor textarea { width: 100%; padding: 12px; border: 1px solid var(--line); border-radius: 8px; background: #fffefa; font-size: 14px; line-height: 1.7; resize: vertical; }
+.prompt-editor-actions { display: flex; align-items: center; justify-content: space-between; font-size: 12px; color: var(--muted); }
+.prompt-editor p { margin-top: 6px; font-size: 12px; color: var(--muted); }

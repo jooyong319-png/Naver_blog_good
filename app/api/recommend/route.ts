@@ -1,3 +1,4 @@
+import { MAX_COMMENT_PROMPT } from "@/lib/comment-prompt";
 import { checkOrigin, readJson, requireAuth } from "@/lib/auth";
 import { postKey, validBlogId } from "@/lib/blog-ids";
 import { latestPost } from "@/lib/naver";
@@ -14,6 +15,8 @@ export async function POST(request: Request) {
     const input = await readJson(request);
     if (typeof input?.blogId !== "string" || !validBlogId(input.blogId))
       throw new AppError("블로그 아이디를 확인해 주세요.");
+    if (input.prompt !== undefined && (typeof input.prompt !== "string" || input.prompt.length > MAX_COMMENT_PROMPT))
+      throw new AppError("프롬프트는 2,000자 이내로 입력해 주세요.");
     const id = input.blogId.toLowerCase();
     if (id === (process.env.OWNER_BLOG_ID || "ddal_ki-").toLowerCase())
       throw new AppError("내 블로그는 답방 목록에서 제외해요.");
@@ -22,15 +25,13 @@ export async function POST(request: Request) {
     const post = await latestPost(id);
     const key = postKey(post);
     const claim = await rpc<{ status: string; result?: Visit; token?: string }>(
-      "berry_claim",
+      "berry_claim_fresh",
       {
         post_key: key,
         daily_limit: generationLimit("DAILY_GENERATION_LIMIT", 100),
         monthly_limit: generationLimit("MONTHLY_GENERATION_LIMIT", 1000),
       },
     );
-    if (claim.status === "cached" && claim.result)
-      return Response.json({ ...claim.result, cached: true });
     if (claim.status === "limit")
       throw new AppError(
         "오늘 또는 이번 달의 생성 한도에 도달했어요. 저장된 댓글은 계속 사용할 수 있어요.",
@@ -46,6 +47,7 @@ export async function POST(request: Request) {
       const comment = await recommend(
         post,
         history.slice(0, 8).map((x) => x.comment),
+        input.prompt,
       );
       const { text: _text, shared: _shared, ...publicPost } = post;
       const visit: Visit = {

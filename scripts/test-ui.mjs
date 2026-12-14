@@ -30,7 +30,7 @@ await mkdir("test-results", { recursive: true });
 try {
   await page.goto(base);
   await page
-    .getByRole("heading", { name: "이웃의 이야기에, 나다운 한마디." })
+    .getByRole("heading", { name: "이웃 목록 붙여넣기" })
     .waitFor();
   await accessibility("empty desktop");
   await page.screenshot({
@@ -47,9 +47,6 @@ try {
   assert.equal(await page.locator(".neighbor input:checked").count(), 2);
   await page.getByRole("button", { name: "전체 해제" }).click();
   assert.equal(await page.locator(".neighbor input:checked").count(), 0);
-  await page.getByLabel("블로그 주소 또는 아이디").fill("friend_c");
-  await page.getByRole("button", { name: "직접 추가" }).click();
-  assert.equal(await page.locator(".neighbor").count(), 3);
   await page
     .getByRole("button", { name: "어떻게 보일지 예시 둘러보기" })
     .click();
@@ -163,7 +160,8 @@ try {
   await page.getByRole("button", { name: "2명 댓글 추천받기" }).click();
   await page.getByText("본문을 읽지 못했어요.", { exact: true }).waitFor();
   assert.equal(await page.locator(".visit-card").count(), 1);
-  assert.deepEqual(sent, [{ blogId: "friend_a" }, { blogId: "friend_b" }]);
+  assert.deepEqual(sent.map(({ blogId }) => blogId), ["friend_a", "friend_b"]);
+  assert.ok(sent.every(({ prompt }) => typeof prompt === "string" && prompt.length > 0));
   await page.locator(".visit-card textarea").fill("수정한 테스트 댓글이에요.");
   await page.getByRole("button", { name: "답방 완료", exact: true }).click();
   await page.getByText("답방 완료로 기록했어요.", { exact: false }).waitFor();
@@ -176,7 +174,7 @@ try {
   );
   assert.deepEqual(errors, []);
   console.log(
-    "UI checks passed: extraction, selection, manual add, demo isolation, edit, copy, completion, filters, mobile overflow, settings, auth and origin.",
+    "UI checks passed: extraction, selection, custom prompt, demo isolation, edit, copy, completion, filters, mobile overflow, settings, auth and origin.",
   );
 } finally {
   await browser.close();
